@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>櫃員算票分配</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body{font-family: Arial, sans-serif; padding:20px; line-height:1.6;}
+    input, button{margin:5px 0; padding:6px; font-size:16px;}
+    button{cursor:pointer;}
+    h3{margin-top:24px;}
+    label{display:block; margin:4px 0;}
+  </style>
+</head>
+<body>
+  <h3>今天的櫃員名單：</h3>
+  <ul id="tellerList"></ul>
+
+  <h3>新增/刪除櫃員：</h3>
+  <input type="text" id="newTeller" placeholder="輸入櫃員編號">
+  <button onclick="addTeller()">新增</button><br>
+  <input type="text" id="removeTeller" placeholder="輸入要刪除的櫃員編號">
+  <button onclick="removeTeller()">刪除</button>
+
+  <h3>請勾選今天需要算票的櫃員：</h3>
+  <form id="tellerForm"></form>
+
+  <h3>昨天的分配紀錄：</h3>
+  <div id="yesterdayForm"></div>
+  <button onclick="saveYesterday()">儲存昨天分配</button>
+
+  <br><br>
+  <button type="button" onclick="assignVotes()">開始分配</button>
+
+  <h3>分配結果：</h3>
+  <pre id="result"></pre>
+
+  <script>
+    let today = [4,7,9,11,13,15,27];
+    let yesterdayAssign = {};
+
+    function loadYesterday(){
+      const saved = localStorage.getItem("yesterdayAssign");
+      if(saved){ yesterdayAssign = JSON.parse(saved); }
+    }
+
+    function refreshList(){
+      const list = document.getElementById("tellerList");
+      const form = document.getElementById("tellerForm");
+      const yForm = document.getElementById("yesterdayForm");
+      list.innerHTML = "";
+      form.innerHTML = "";
+      yForm.innerHTML = "";
+
+      today.forEach(teller=>{
+        let li = document.createElement("li");
+        li.textContent = "櫃員 " + teller;
+        list.appendChild(li);
+
+        if(teller !== 27){
+          let label = document.createElement("label");
+          let chk = document.createElement("input");
+          chk.type = "checkbox";
+          chk.name = "teller";
+          chk.value = teller;
+          label.appendChild(chk);
+          label.appendChild(document.createTextNode(" 櫃員 " + teller));
+          form.appendChild(label);
+        }
+
+        let yLabel = document.createElement("label");
+        yLabel.textContent = `昨天櫃員 ${teller} 算： `;
+        let yInput = document.createElement("input");
+        yInput.type = "text";
+        yInput.id = "y_" + teller;
+        yInput.placeholder = "輸入櫃員編號";
+        if(yesterdayAssign[teller]){ yInput.value = yesterdayAssign[teller]; }
+        yForm.appendChild(yLabel);
+        yForm.appendChild(yInput);
+      });
+    }
+
+    function addTeller(){
+      const val = document.getElementById("newTeller").value.trim();
+      if(val && !today.includes(parseInt(val))){
+        today.push(parseInt(val));
+        refreshList();
+      }
+      document.getElementById("newTeller").value = "";
+    }
+
+    function removeTeller(){
+      const val = document.getElementById("removeTeller").value.trim();
+      const num = parseInt(val);
+      if(val && today.includes(num)){
+        today = today.filter(t => t !== num);
+        refreshList();
+        alert("已刪除櫃員 " + num);
+      } else {
+        alert("櫃員 " + val + " 不在今天名單中");
+      }
+      document.getElementById("removeTeller").value = "";
+    }
+
+    function saveYesterday(){
+      yesterdayAssign = {};
+      today.forEach(teller=>{
+        const val = document.getElementById("y_" + teller).value.trim();
+        if(val){ yesterdayAssign[teller] = parseInt(val); }
+      });
+      localStorage.setItem("yesterdayAssign", JSON.stringify(yesterdayAssign));
+      alert("昨天分配已儲存，下次打開網頁會自動載入！");
+    }
+
+    function assignVotes(){
+      const selected = Array.from(document.querySelectorAll('input[name="teller"]:checked')).map(el => parseInt(el.value));
+      let result = "";
+      let assignedTargets = [];
+
+      selected.forEach(teller => {
+        let candidates = today.filter(x => x !== teller && x !== yesterdayAssign[teller] && x !== 27);
+        if(candidates.length === 0){
+          result += `櫃員 ${teller} ⚠️ 無可分配\n`;
+        } else {
+          let available = candidates.filter(c => !assignedTargets.includes(c));
+          let pool = available.length > 0 ? available : candidates;
+          let chosen = pool[Math.floor(Math.random() * pool.length)];
+          result += `櫃員 ${teller} 算櫃員 ${chosen}\n`;
+          assignedTargets.push(chosen);
+        }
+      });
+
+      if(!assignedTargets.includes(27)){
+        let teller = selected[Math.floor(Math.random() * selected.length)];
+        result += `⚠️ 額外安排：櫃員 ${teller} 再算櫃員 27\n`;
+      }
+
+      document.getElementById("result").textContent = result;
+    }
+
+    loadYesterday();
+    refreshList();
+  </script>
+</body>
+</html>
